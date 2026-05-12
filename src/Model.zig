@@ -15,15 +15,12 @@ pub fn init(allocator: std.mem.Allocator) !Self {
 }
 
 pub fn loadObj(self: *Self, io: std.Io, filename: []const u8) !void {
-    const file = try std.Io.Dir.cwd().openFile(io, filename, .{});
-    defer file.close(io);
+    const file = try std.Io.Dir.cwd().readFileAlloc(io, filename, self.allocator, .unlimited);
+    defer self.allocator.free(file);
 
-    var read_buffer: [1024]u8 = undefined;
-    var file_reader = file.reader(io, &read_buffer);
+    var file_iter = std.mem.splitScalar(u8, file, '\n');
 
-    const reader = &file_reader.interface;
-
-    while (try reader.takeDelimiter('\n')) |line| {
+    while (file_iter.next()) |line| {
         var line_it = std.mem.tokenizeScalar(u8, line, ' ');
         var line_idx: usize = 0;
         var tokens: [4][]const u8 = undefined;
