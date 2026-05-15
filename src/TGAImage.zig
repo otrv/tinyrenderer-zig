@@ -240,6 +240,12 @@ pub fn set(self: *Self, x: i32, y: i32, c: Color) void {
     @memcpy(self.data.items[idx .. idx + bpp], c.bgra[0..bpp]);
 }
 
+pub fn get(self: *Self, x: i32, y: i32) []u8 {
+    const bpp: usize = @intFromEnum(self.bpp);
+    const idx: usize = (@as(usize, @intCast(x)) + @as(usize, @intCast(y)) * self.w) * bpp;
+    return self.data.items[idx .. idx + bpp];
+}
+
 pub fn flipHorizontally(self: *Self) void {
     const bpp: usize = @intFromEnum(self.bpp);
     var i: usize = 0;
