@@ -32,10 +32,22 @@ fn drawTriangle(
     framebuffer: *TGAImage,
     color: TGAImage.Color,
 ) void {
-    const box_min_x = std.mem.min(i32, &.{ a[0], b[0], c[0] });
-    const box_max_x = std.mem.max(i32, &.{ a[0], b[0], c[0] });
-    const box_min_y = std.mem.min(i32, &.{ a[1], b[1], c[1] });
-    const box_max_y = std.mem.max(i32, &.{ a[1], b[1], c[1] });
+    const box_min_x = @max(
+        @as(i32, 0),
+        std.mem.min(i32, &.{ a[0], b[0], c[0] }),
+    );
+    const box_max_x = @min(
+        @as(i32, width),
+        std.mem.max(i32, &.{ a[0], b[0], c[0] }),
+    );
+    const box_min_y = @max(
+        @as(i32, 0),
+        std.mem.min(i32, &.{ a[1], b[1], c[1] }),
+    );
+    const box_max_y = @min(
+        @as(i32, height),
+        std.mem.max(i32, &.{ a[1], b[1], c[1] }),
+    );
 
     const total_area = calcSignedTriangleArea(a[0], a[1], b[0], b[1], c[0], c[1]);
     if (total_area < 1) return;
@@ -51,7 +63,8 @@ fn drawTriangle(
 
             if (alpha < 0 or beta < 0 or gamma < 0) continue;
 
-            const z: u8 = @trunc(alpha * a[2] + beta * b[2] + gamma * c[2]);
+            const depth_calc = alpha * @as(f64, @floatFromInt(a[2])) + beta * @as(f64, @floatFromInt(b[2])) + gamma * @as(f64, @floatFromInt(c[2]));
+            const z: u8 = @intFromFloat(std.math.clamp(depth_calc, 0.0, 255.0));
 
             if (z <= zbuffer.get(x, y)[0]) continue;
 
@@ -66,6 +79,15 @@ fn project(v: math.Vec(3, f32)) math.Vec(3, i32) {
         @intFromFloat((v[0] + 1) * width / 2),
         @intFromFloat((v[1] + 1) * height / 2),
         @intFromFloat((v[2] + 1) * 255 / 2),
+    };
+}
+
+fn persp(v: math.Vec(3, f32), z: f32) math.Vec(3, f32) {
+    const factor = 1.0 - (v[2] / z);
+    return .{
+        v[0] / factor,
+        v[1] / factor,
+        v[2] / factor,
     };
 }
 
@@ -94,9 +116,24 @@ pub fn main(init: std.process.Init) !void {
     const rand = prng.random();
 
     for (model.faces.items) |face| {
-        const a = project(math.rot3D(f32, model.getVertex(face[0]), std.math.degreesToRadians(30.0)));
-        const b = project(math.rot3D(f32, model.getVertex(face[1]), std.math.degreesToRadians(30.0)));
-        const c = project(math.rot3D(f32, model.getVertex(face[2]), std.math.degreesToRadians(30.0)));
+        const a = project(
+            persp(
+                math.rot3D(f32, model.getVertex(face[0]), std.math.degreesToRadians(30.0)),
+                3,
+            ),
+        );
+        const b = project(
+            persp(
+                math.rot3D(f32, model.getVertex(face[1]), std.math.degreesToRadians(30.0)),
+                3,
+            ),
+        );
+        const c = project(
+            persp(
+                math.rot3D(f32, model.getVertex(face[2]), std.math.degreesToRadians(30.0)),
+                3,
+            ),
+        );
 
         var rnd: TGAImage.Color = .{ .bgra = .{ 0, 0, 0, 255 } };
         for (0..3) |i| rnd.bgra[i] = rand.uintLessThan(u8, 255);
