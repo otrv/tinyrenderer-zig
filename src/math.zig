@@ -1,17 +1,37 @@
-pub fn Vec(comptime T: type, len: comptime_int) type {
-    return @Vector(len, T);
+const std = @import("std");
+
+pub fn Vec(comptime size: comptime_int, comptime T: type) type {
+    return @Vector(size, T);
 }
 
-pub fn dot(T: type, a: T, b: T) T {
+pub fn dot(comptime size: comptime_int, comptime T: type, a: Vec(size, T), b: Vec(size, T)) T {
     return @reduce(.Add, a * b);
 }
 
-pub fn Matrix(comptime T: type, size: comptime_int) type {
+pub fn rot3D(comptime T: type, v: Vec(3, T), rad: T) Vec(3, T) {
+    var Ry: Matrix(3, T) = Matrix(3, T).fromRows(.{
+        .{ std.math.cos(rad), 0.0, std.math.sin(rad) },
+        .{ 0.0, 1.0, 0.0 },
+        .{ -std.math.sin(rad), 0.0, std.math.cos(rad) },
+    });
+    return Ry.transform(v);
+}
+
+pub fn Matrix(
+    comptime size: comptime_int,
+    comptime T: type,
+) type {
     return struct {
         const Self = @This();
-        const VecType = @Vector(size, T);
+        const VecType = Vec(size, T);
 
         rows: [size]VecType,
+
+        pub fn fromRows(rows: [size]VecType) Self {
+            return Self{
+                .rows = rows,
+            };
+        }
 
         pub fn zero() Self {
             return Self{ .rows = [_]VecType{@splat(0)} ** size };
@@ -51,9 +71,11 @@ pub fn Matrix(comptime T: type, size: comptime_int) type {
 
             inline for (0..size) |r| {
                 inline for (0..size) |c| {
-                    dest.rows[r][c] = dot(VecType, self.rows[r] * b_cols[c]);
+                    dest.rows[r][c] = dot(T, size, self.rows[r], b_cols[c]);
                 }
             }
+
+            return dest;
         }
 
         pub fn transpose(self: Self) Self {
@@ -62,6 +84,16 @@ pub fn Matrix(comptime T: type, size: comptime_int) type {
                 dest.rows[i] = self.col(i);
             }
             return dest;
+        }
+
+        pub fn transform(self: Self, vec: VecType) VecType {
+            var result: VecType = undefined;
+
+            inline for (self.rows, 0..) |row, idx| {
+                result[idx] = dot(size, T, row, vec);
+            }
+
+            return result;
         }
 
         fn col(self: Self, comptime col_idx: usize) VecType {
